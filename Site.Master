@@ -1,0 +1,37 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeFile="Site.Master.cs" Inherits="SiteMaster" %>
+<!DOCTYPE html>
+<html lang="en">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server" /> - SMS OTP Auth</title>
+    <link rel="stylesheet" href="Content/site.css" />
+</head>
+<body>
+    <form id="form1" runat="server">
+        <header class="topbar">
+            <div class="topbar-inner">
+                <a class="brand" href="Default.aspx">SMS OTP Auth</a>
+                <nav class="nav-links">
+                    <span class="mode-badge">Mode: <asp:Literal ID="litSmsMode" runat="server" /></span>
+                    <a href="Default.aspx">Home</a>
+                    <asp:PlaceHolder ID="phGuestLinks" runat="server">
+                        <a href="Register.aspx">Register</a>
+                        <a href="Login.aspx">Login</a>
+                        <a href="ForgotPassword.aspx">Forgot Password</a>
+                    </asp:PlaceHolder>
+                    <asp:PlaceHolder ID="phAuthLinks" runat="server" Visible="false">
+                        <a href="Dashboard.aspx">Dashboard</a>
+                        <asp:LinkButton ID="lnkLogout" runat="server" OnClick="lnkLogout_Click" CausesValidation="false">Logout</asp:LinkButton>
+                    </asp:PlaceHolder>
+                </nav>
+            </div>
+        </header>
+        <main class="page-wrap">
+            <asp:ContentPlaceHolder ID="MainContent" runat="server" />
+        </main>
+        <script src="Scripts/otp-ui.js"></script>
+        <asp:ContentPlaceHolder ID="ScriptsContent" runat="server" />
+    </form>
+</body>
+</html>

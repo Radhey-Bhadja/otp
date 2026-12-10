@@ -1,0 +1,15 @@
+# Visual Studio / ASP.NET Web Forms
+.vs/
+*.user
+*.suo
+*.sln.docstates
+bin/
+obj/
+PrecompiledWeb/
+
+# Local runtime logs and database files
+App_Data/*.txt
+App_Data/*.log
+App_Data/*.mdf
+App_Data/*.ldf
+App_Data/*.sqlite
