@@ -1,5 +1,6 @@
 using System;
 using System.Data.SqlClient;
+using System.Linq;
 using OtpSmsModule.Models;
 
 namespace OtpSmsModule.Data
@@ -8,6 +9,12 @@ namespace OtpSmsModule.Data
     {
         public bool PhoneExists(string phoneE164)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Read(data =>
+                    data.Users.Any(u => string.Equals(u.PhoneE164, phoneE164, StringComparison.Ordinal)));
+            }
+
             using (SqlConnection conn = DatabaseHelper.OpenConnection())
             using (var cmd = new SqlCommand("SELECT COUNT(1) FROM dbo.Users WHERE PhoneE164 = @PhoneE164", conn))
             {
@@ -18,6 +25,12 @@ namespace OtpSmsModule.Data
 
         public UserRecord GetByPhone(string phoneE164)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Read(data =>
+                    data.Users.FirstOrDefault(u => string.Equals(u.PhoneE164, phoneE164, StringComparison.Ordinal)));
+            }
+
             const string sql = @"
 SELECT TOP 1 UserId, FullName, PhoneE164, PasswordHash, IsPhoneVerified, CreatedAtUtc, UpdatedAtUtc
 FROM dbo.Users
@@ -48,6 +61,24 @@ WHERE PhoneE164 = @PhoneE164";
 
         public int CreateVerifiedUser(string fullName, string phoneE164, string passwordHash)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Write(data =>
+                {
+                    int id = data.NextUserId++;
+                    data.Users.Add(new UserRecord
+                    {
+                        UserId = id,
+                        FullName = fullName.Trim(),
+                        PhoneE164 = phoneE164,
+                        PasswordHash = passwordHash,
+                        IsPhoneVerified = true,
+                        CreatedAtUtc = DateTime.UtcNow
+                    });
+                    return id;
+                });
+            }
+
             const string sql = @"
 INSERT INTO dbo.Users (FullName, PhoneE164, PasswordHash, IsPhoneVerified, CreatedAtUtc)
 OUTPUT INSERTED.UserId
@@ -65,6 +96,21 @@ VALUES (@FullName, @PhoneE164, @PasswordHash, 1, SYSUTCDATETIME())";
 
         public bool UpdatePasswordByPhone(string phoneE164, string newPasswordHash)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Write(data =>
+                {
+                    UserRecord user = data.Users.FirstOrDefault(u =>
+                        string.Equals(u.PhoneE164, phoneE164, StringComparison.Ordinal));
+                    if (user == null)
+                        return false;
+
+                    user.PasswordHash = newPasswordHash;
+                    user.UpdatedAtUtc = DateTime.UtcNow;
+                    return true;
+                });
+            }
+
             const string sql = @"
 UPDATE dbo.Users
 SET PasswordHash = @PasswordHash,

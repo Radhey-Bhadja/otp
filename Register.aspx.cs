@@ -12,6 +12,7 @@ public partial class Register : Page
     private const string SessionPhoneKey = "Reg_PendingPhone";
     private const string SessionNameKey = "Reg_PendingName";
     private const string SessionHashKey = "Reg_PendingPasswordHash";
+    private const string SessionDevOtpKey = "Reg_DevPreviewOtp";
 
     private readonly UserRepository _userRepo = new UserRepository();
     private readonly OtpService _otpService = new OtpService();
@@ -54,7 +55,6 @@ public partial class Register : Page
                 return;
             }
 
-            // Hash password immediately so plaintext password is never kept in Session or ViewState.
             string passwordHash = CryptoHelper.HashPassword(txtPassword.Text);
             Session[SessionPhoneKey] = phoneE164;
             Session[SessionNameKey] = txtFullName.Text.Trim();
@@ -66,11 +66,13 @@ public partial class Register : Page
                 PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "danger");
                 if (sendResult.CooldownRemainingSeconds > 0)
                 {
-                    ShowStep2(phoneE164, null, sendResult.CooldownRemainingSeconds);
+                    ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, sendResult.CooldownRemainingSeconds);
                 }
                 return;
             }
 
+            Session[SessionDevOtpKey] = sendResult.DevPreviewOtp;
+            txtOtp.Text = string.Empty;
             PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "success");
             ShowStep2(phoneE164, sendResult.DevPreviewOtp, sendResult.CooldownRemainingSeconds);
         }
@@ -83,7 +85,12 @@ public partial class Register : Page
     protected void btnVerifyOtp_Click(object sender, EventArgs e)
     {
         if (!Page.IsValid)
+        {
+            string pendingPhone = Session[SessionPhoneKey] as string;
+            if (!string.IsNullOrEmpty(pendingPhone))
+                ShowStep2(pendingPhone, Session[SessionDevOtpKey] as string, 0);
             return;
+        }
 
         string phoneE164 = Session[SessionPhoneKey] as string;
         string fullName = Session[SessionNameKey] as string;
@@ -102,7 +109,7 @@ public partial class Register : Page
             if (!verifyResult.Success)
             {
                 PageHelper.ShowAlert(pnlAlert, lblAlert, verifyResult.Message, "danger");
-                ShowStep2(phoneE164, null, 0);
+                ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, 0);
                 return;
             }
 
@@ -123,7 +130,7 @@ public partial class Register : Page
         catch (Exception ex)
         {
             PageHelper.ShowAlert(pnlAlert, lblAlert, PageHelper.FormatFriendlyError(ex), "danger");
-            ShowStep2(phoneE164, null, 0);
+            ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, 0);
         }
     }
 
@@ -143,17 +150,19 @@ public partial class Register : Page
             if (!sendResult.Success)
             {
                 PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "danger");
-                ShowStep2(phoneE164, null, sendResult.CooldownRemainingSeconds);
+                ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, sendResult.CooldownRemainingSeconds);
                 return;
             }
 
+            Session[SessionDevOtpKey] = sendResult.DevPreviewOtp;
+            txtOtp.Text = string.Empty;
             PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "success");
             ShowStep2(phoneE164, sendResult.DevPreviewOtp, sendResult.CooldownRemainingSeconds);
         }
         catch (Exception ex)
         {
             PageHelper.ShowAlert(pnlAlert, lblAlert, PageHelper.FormatFriendlyError(ex), "danger");
-            ShowStep2(phoneE164, null, 0);
+            ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, 0);
         }
     }
 
@@ -197,5 +206,6 @@ public partial class Register : Page
         Session.Remove(SessionPhoneKey);
         Session.Remove(SessionNameKey);
         Session.Remove(SessionHashKey);
+        Session.Remove(SessionDevOtpKey);
     }
 }

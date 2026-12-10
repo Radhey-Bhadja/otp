@@ -11,16 +11,15 @@ namespace OtpSmsModule.Sms
 {
     /// <summary>
     /// Sends real SMS for free using your own Android phone + SIM via Textbee (https://textbee.dev).
-    /// API endpoint: POST https://api.textbee.dev/api/v1/gateway/send-sms
+    /// Supports both /api/v1/gateway/send-sms and /api/v1/gateway/devices/{deviceId}/send-sms.
     /// </summary>
     public class TextbeeSmsSender : ISmsSender
     {
-        private const string EndpointUrl = "https://api.textbee.dev/api/v1/gateway/send-sms";
+        private const string DefaultEndpointUrl = "https://api.textbee.dev/api/v1/gateway/send-sms";
         private static readonly HttpClient SharedHttpClient;
 
         static TextbeeSmsSender()
         {
-            // Required on .NET Framework 4.x so HTTPS calls to modern TLS 1.2+ endpoints succeed.
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
             SharedHttpClient = new HttpClient
             {
@@ -38,22 +37,32 @@ namespace OtpSmsModule.Sms
             string apiKey = (ConfigurationManager.AppSettings["TextbeeApiKey"] ?? string.Empty).Trim();
             string deviceId = (ConfigurationManager.AppSettings["TextbeeDeviceId"] ?? string.Empty).Trim();
             string simSlotRaw = (ConfigurationManager.AppSettings["TextbeeSimSlotIndex"] ?? string.Empty).Trim();
-            string appName = ConfigurationManager.AppSettings["AppName"] ?? "MyApp";
-
-            if (string.IsNullOrEmpty(apiKey))
-            {
-                return new SmsSendResult
-                {
-                    Success = false,
-                    ProviderName = ProviderName,
-                    ErrorMessage = "TextbeeApiKey is empty in Web.config. Add your free key from textbee.dev or switch SmsMode to Simulator."
-                };
-            }
+            string appName = ConfigurationManager.AppSettings["AppName"] ?? "PulseAuth";
 
             string actionLabel = purpose == "ForgotPassword" ? "password reset" : "registration";
             string message = string.Format(
                 "{0}: Your {1} OTP is {2}. It expires in {3} minutes. Never share this code with anyone.",
                 appName, actionLabel, otpCode, expiryMinutes);
+
+            return SendRawMessage(phoneE164, message, apiKey, deviceId, simSlotRaw);
+        }
+
+        public SmsSendResult SendRawMessage(string phoneE164, string message, string apiKey, string deviceId, string simSlotRaw)
+        {
+            if (string.IsNullOrWhiteSpace(apiKey))
+            {
+                return new SmsSendResult
+                {
+                    Success = false,
+                    ProviderName = ProviderName,
+                    ErrorMessage = "TextbeeApiKey is empty. Configure it on the SMS Setup page (or Web.config), or switch SmsMode to Simulator."
+                };
+            }
+
+            string cleanDeviceId = (deviceId ?? string.Empty).Trim();
+            string endpoint = string.IsNullOrEmpty(cleanDeviceId)
+                ? DefaultEndpointUrl
+                : string.Format("https://api.textbee.dev/api/v1/gateway/devices/{0}/send-sms", Uri.EscapeDataString(cleanDeviceId));
 
             var payload = new Dictionary<string, object>
             {
@@ -61,13 +70,13 @@ namespace OtpSmsModule.Sms
                 { "message", message }
             };
 
-            if (!string.IsNullOrEmpty(deviceId))
+            if (!string.IsNullOrEmpty(cleanDeviceId))
             {
-                payload["deviceId"] = deviceId;
+                payload["deviceId"] = cleanDeviceId;
             }
 
             int simSlot;
-            if (!string.IsNullOrEmpty(simSlotRaw) && int.TryParse(simSlotRaw, out simSlot))
+            if (!string.IsNullOrWhiteSpace(simSlotRaw) && int.TryParse(simSlotRaw.Trim(), out simSlot))
             {
                 payload["simSlotIndex"] = simSlot;
             }
@@ -76,8 +85,7 @@ namespace OtpSmsModule.Sms
 
             try
             {
-                // Run on thread pool to avoid AspNetSynchronizationContext deadlocks in Web Forms.
-                return Task.Run(() => PostSmsAsync(apiKey, jsonBody)).GetAwaiter().GetResult();
+                return Task.Run(() => PostSmsAsync(endpoint, apiKey.Trim(), jsonBody)).GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
@@ -90,9 +98,9 @@ namespace OtpSmsModule.Sms
             }
         }
 
-        private async Task<SmsSendResult> PostSmsAsync(string apiKey, string jsonBody)
+        private async Task<SmsSendResult> PostSmsAsync(string endpointUrl, string apiKey, string jsonBody)
         {
-            using (var request = new HttpRequestMessage(HttpMethod.Post, EndpointUrl))
+            using (var request = new HttpRequestMessage(HttpMethod.Post, endpointUrl))
             {
                 request.Headers.Add("x-api-key", apiKey);
                 request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");

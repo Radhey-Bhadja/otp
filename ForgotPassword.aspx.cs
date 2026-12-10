@@ -11,6 +11,7 @@ public partial class ForgotPassword : Page
     private const string SessionTargetPhoneKey = "Fp_TargetPhone";
     private const string SessionVerifiedPhoneKey = "Fp_VerifiedPhone";
     private const string SessionVerifiedAtKey = "Fp_VerifiedAtUtc";
+    private const string SessionDevOtpKey = "Fp_DevPreviewOtp";
 
     private readonly UserRepository _userRepo = new UserRepository();
     private readonly OtpService _otpService = new OtpService();
@@ -57,11 +58,13 @@ public partial class ForgotPassword : Page
                 PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "danger");
                 if (sendResult.CooldownRemainingSeconds > 0)
                 {
-                    ShowStep2(phoneE164, null, sendResult.CooldownRemainingSeconds);
+                    ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, sendResult.CooldownRemainingSeconds);
                 }
                 return;
             }
 
+            Session[SessionDevOtpKey] = sendResult.DevPreviewOtp;
+            txtOtp.Text = string.Empty;
             PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "success");
             ShowStep2(phoneE164, sendResult.DevPreviewOtp, sendResult.CooldownRemainingSeconds);
         }
@@ -74,7 +77,12 @@ public partial class ForgotPassword : Page
     protected void btnVerifyOtp_Click(object sender, EventArgs e)
     {
         if (!Page.IsValid)
+        {
+            string targetPhone = Session[SessionTargetPhoneKey] as string;
+            if (!string.IsNullOrEmpty(targetPhone))
+                ShowStep2(targetPhone, Session[SessionDevOtpKey] as string, 0);
             return;
+        }
 
         string phoneE164 = Session[SessionTargetPhoneKey] as string;
         if (string.IsNullOrEmpty(phoneE164))
@@ -90,12 +98,13 @@ public partial class ForgotPassword : Page
             if (!verifyResult.Success)
             {
                 PageHelper.ShowAlert(pnlAlert, lblAlert, verifyResult.Message, "danger");
-                ShowStep2(phoneE164, null, 0);
+                ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, 0);
                 return;
             }
 
             Session[SessionVerifiedPhoneKey] = phoneE164;
             Session[SessionVerifiedAtKey] = DateTime.UtcNow;
+            Session.Remove(SessionDevOtpKey);
 
             PageHelper.ShowAlert(pnlAlert, lblAlert, "OTP verified! Please enter your new password.", "success");
             ShowStep3();
@@ -103,7 +112,7 @@ public partial class ForgotPassword : Page
         catch (Exception ex)
         {
             PageHelper.ShowAlert(pnlAlert, lblAlert, PageHelper.FormatFriendlyError(ex), "danger");
-            ShowStep2(phoneE164, null, 0);
+            ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, 0);
         }
     }
 
@@ -123,17 +132,19 @@ public partial class ForgotPassword : Page
             if (!sendResult.Success)
             {
                 PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "danger");
-                ShowStep2(phoneE164, null, sendResult.CooldownRemainingSeconds);
+                ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, sendResult.CooldownRemainingSeconds);
                 return;
             }
 
+            Session[SessionDevOtpKey] = sendResult.DevPreviewOtp;
+            txtOtp.Text = string.Empty;
             PageHelper.ShowAlert(pnlAlert, lblAlert, sendResult.Message, "success");
             ShowStep2(phoneE164, sendResult.DevPreviewOtp, sendResult.CooldownRemainingSeconds);
         }
         catch (Exception ex)
         {
             PageHelper.ShowAlert(pnlAlert, lblAlert, PageHelper.FormatFriendlyError(ex), "danger");
-            ShowStep2(phoneE164, null, 0);
+            ShowStep2(phoneE164, Session[SessionDevOtpKey] as string, 0);
         }
     }
 
@@ -231,5 +242,6 @@ public partial class ForgotPassword : Page
         Session.Remove(SessionTargetPhoneKey);
         Session.Remove(SessionVerifiedPhoneKey);
         Session.Remove(SessionVerifiedAtKey);
+        Session.Remove(SessionDevOtpKey);
     }
 }

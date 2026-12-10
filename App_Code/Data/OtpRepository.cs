@@ -1,5 +1,6 @@
 using System;
 using System.Data.SqlClient;
+using System.Linq;
 using OtpSmsModule.Models;
 
 namespace OtpSmsModule.Data
@@ -8,6 +9,16 @@ namespace OtpSmsModule.Data
     {
         public int CountRecentRequests(string phoneE164, string purpose, int windowMinutes)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                DateTime cutoff = DateTime.UtcNow.AddMinutes(-windowMinutes);
+                return JsonStoreHelper.Read(data =>
+                    data.OtpRequests.Count(r =>
+                        r.PhoneE164 == phoneE164 &&
+                        r.Purpose == purpose &&
+                        r.CreatedAtUtc >= cutoff));
+            }
+
             const string sql = @"
 SELECT COUNT(1)
 FROM dbo.OtpRequests
@@ -27,6 +38,18 @@ WHERE PhoneE164 = @PhoneE164
 
         public DateTime? GetLatestRequestTimeUtc(string phoneE164, string purpose)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Read(data =>
+                {
+                    OtpRecord latest = data.OtpRequests
+                        .Where(r => r.PhoneE164 == phoneE164 && r.Purpose == purpose)
+                        .OrderByDescending(r => r.OtpId)
+                        .FirstOrDefault();
+                    return latest != null ? (DateTime?)latest.CreatedAtUtc : null;
+                });
+            }
+
             const string sql = @"
 SELECT TOP 1 CreatedAtUtc
 FROM dbo.OtpRequests
@@ -48,6 +71,16 @@ ORDER BY OtpId DESC";
 
         public void InvalidateActiveOtps(string phoneE164, string purpose)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                JsonStoreHelper.Write(data =>
+                {
+                    foreach (OtpRecord r in data.OtpRequests.Where(x => x.PhoneE164 == phoneE164 && x.Purpose == purpose && !x.IsUsed))
+                        r.IsUsed = true;
+                });
+                return;
+            }
+
             const string sql = @"
 UPDATE dbo.OtpRequests
 SET IsUsed = 1
@@ -73,6 +106,30 @@ WHERE PhoneE164 = @PhoneE164
             int expiryMinutes,
             string deliveryProvider)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Write(data =>
+                {
+                    DateTime now = DateTime.UtcNow;
+                    int id = data.NextOtpId++;
+                    data.OtpRequests.Add(new OtpRecord
+                    {
+                        OtpId = id,
+                        PhoneE164 = phoneE164,
+                        Purpose = purpose,
+                        OtpSalt = otpSalt,
+                        OtpHash = otpHash,
+                        AttemptCount = 0,
+                        MaxAttempts = maxAttempts,
+                        IsUsed = false,
+                        CreatedAtUtc = now,
+                        ExpiresAtUtc = now.AddMinutes(expiryMinutes),
+                        DeliveryProvider = deliveryProvider
+                    });
+                    return id;
+                });
+            }
+
             const string sql = @"
 INSERT INTO dbo.OtpRequests
     (PhoneE164, Purpose, OtpSalt, OtpHash, AttemptCount, MaxAttempts, IsUsed, CreatedAtUtc, ExpiresAtUtc, DeliveryProvider)
@@ -96,6 +153,15 @@ VALUES
 
         public OtpRecord GetLatestActiveOtp(string phoneE164, string purpose)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                return JsonStoreHelper.Read(data =>
+                    data.OtpRequests
+                        .Where(r => r.PhoneE164 == phoneE164 && r.Purpose == purpose && !r.IsUsed)
+                        .OrderByDescending(r => r.OtpId)
+                        .FirstOrDefault());
+            }
+
             const string sql = @"
 SELECT TOP 1
     OtpId, PhoneE164, Purpose, OtpSalt, OtpHash, AttemptCount, MaxAttempts, IsUsed,
@@ -137,6 +203,21 @@ ORDER BY OtpId DESC";
 
         public void IncrementAttempt(int otpId, bool lockIfMaxReached)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                JsonStoreHelper.Write(data =>
+                {
+                    OtpRecord record = data.OtpRequests.FirstOrDefault(r => r.OtpId == otpId);
+                    if (record != null)
+                    {
+                        record.AttemptCount++;
+                        if (lockIfMaxReached && record.AttemptCount >= record.MaxAttempts)
+                            record.IsUsed = true;
+                    }
+                });
+                return;
+            }
+
             const string sql = @"
 UPDATE dbo.OtpRequests
 SET AttemptCount = AttemptCount + 1,
@@ -154,6 +235,20 @@ WHERE OtpId = @OtpId";
 
         public void MarkVerifiedAndUsed(int otpId)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                JsonStoreHelper.Write(data =>
+                {
+                    OtpRecord record = data.OtpRequests.FirstOrDefault(r => r.OtpId == otpId);
+                    if (record != null)
+                    {
+                        record.IsUsed = true;
+                        record.VerifiedAtUtc = DateTime.UtcNow;
+                    }
+                });
+                return;
+            }
+
             const string sql = @"
 UPDATE dbo.OtpRequests
 SET IsUsed = 1,
@@ -170,6 +265,15 @@ WHERE OtpId = @OtpId";
 
         public void DeleteOtpById(int otpId)
         {
+            if (!DatabaseHelper.ShouldUseSqlServer())
+            {
+                JsonStoreHelper.Write(data =>
+                {
+                    data.OtpRequests.RemoveAll(r => r.OtpId == otpId);
+                });
+                return;
+            }
+
             const string sql = "DELETE FROM dbo.OtpRequests WHERE OtpId = @OtpId";
             using (SqlConnection conn = DatabaseHelper.OpenConnection())
             using (var cmd = new SqlCommand(sql, conn))

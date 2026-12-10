@@ -4,32 +4,48 @@
 
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <div class="auth-card wide-card">
-        <h1 class="card-title">ASP.NET Web Forms SMS OTP Module</h1>
-        <p class="card-subtitle">
-            Complete Registration &amp; Forgot Password module using Mobile Number SMS OTP in C# (.NET Framework 4.8 + SQL Server / LocalDB).
-        </p>
+        <div class="hero-banner">
+            <h1>Mobile SMS OTP Authentication</h1>
+            <p>
+                Free, ready-to-run ASP.NET Web Forms (C#) module for Registration &amp; Forgot Password with 6-digit SMS OTP verification.
+            </p>
+        </div>
 
         <div class="feature-grid">
             <div class="feature-box">
-                <h3>1. Mobile OTP Registration</h3>
-                <p>Verify user mobile numbers with a 6-digit hashed OTP before creating their account.</p>
-                <a class="btn btn-primary" href="Register.aspx">Register Now</a>
+                <div>
+                    <h3>1. Register with Mobile OTP</h3>
+                    <p>Verify the user's mobile number with a 6-digit hashed OTP before saving the account.</p>
+                </div>
+                <a class="btn btn-primary" href="Register.aspx">Create Account</a>
             </div>
             <div class="feature-box">
-                <h3>2. Forgot Password Reset</h3>
-                <p>Reset forgotten passwords securely via SMS OTP verification and PBKDF2 hashing.</p>
+                <div>
+                    <h3>2. Forgot Password Reset</h3>
+                    <p>Reset forgotten passwords securely via 3-step SMS OTP verification.</p>
+                </div>
                 <a class="btn btn-secondary" href="ForgotPassword.aspx">Reset Password</a>
             </div>
             <div class="feature-box">
-                <h3>3. Account Login</h3>
-                <p>Sign in with your verified mobile number and password to view your dashboard.</p>
+                <div>
+                    <h3>3. Sign In</h3>
+                    <p>Authenticate with your verified mobile number and PBKDF2-hashed password.</p>
+                </div>
                 <a class="btn btn-secondary" href="Login.aspx">Login</a>
+            </div>
+            <div class="feature-box">
+                <div>
+                    <h3>4. Free SMS Setup &amp; Test</h3>
+                    <p>Test Simulator mode or connect your Android SIM via Textbee (no credit card).</p>
+                </div>
+                <a class="btn btn-secondary" href="SmsSetup.aspx">Configure &amp; Test SMS</a>
             </div>
         </div>
 
-        <div class="alert alert-info">
-            <strong>Free SMS Setup:</strong> Works immediately in <strong>Simulator</strong> mode (zero setup), or switch
-            <code>SmsMode</code> to <strong>Textbee</strong> in <code>Web.config</code> to send real free SMS through your own Android phone SIM.
+        <div class="alert alert-info" style="margin-bottom:0;">
+            <strong>Active Storage:</strong> <%= Server.HtmlEncode(OtpSmsModule.Data.DatabaseHelper.ActiveStorageLabel) %>
+            &nbsp;&middot;&nbsp;
+            Works immediately out of the box in <strong>Simulator</strong> mode, or switch to <strong>Textbee</strong> on the <a href="SmsSetup.aspx">SMS Setup</a> page for real free SMS.
         </div>
     </div>
 </asp:Content>

@@ -9,6 +9,8 @@ namespace OtpSmsModule.Data
     {
         private static readonly object SchemaLock = new object();
         private static volatile bool _schemaVerified;
+        private static volatile bool _sqlProbeFailed;
+        private static string _lastSqlError = string.Empty;
 
         public static string ConnectionString
         {
@@ -18,6 +20,59 @@ namespace OtpSmsModule.Data
                 if (settings == null || string.IsNullOrWhiteSpace(settings.ConnectionString))
                     throw new ConfigurationErrorsException("Missing 'OtpDbConnection' in Web.config.");
                 return settings.ConnectionString;
+            }
+        }
+
+        public static string StorageModeSetting
+        {
+            get { return (ConfigurationManager.AppSettings["StorageMode"] ?? "Auto").Trim(); }
+        }
+
+        public static string LastSqlError
+        {
+            get { return _lastSqlError; }
+        }
+
+        public static string ActiveStorageLabel
+        {
+            get { return ShouldUseSqlServer() ? "SQL Server / LocalDB" : "Local JSON Store (App_Data)"; }
+        }
+
+        public static bool ShouldUseSqlServer()
+        {
+            string mode = StorageModeSetting;
+            if (string.Equals(mode, "JsonFile", StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (string.Equals(mode, "SqlServer", StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            // Auto mode: probe SQL Server once; if unreachable, smoothly use JSON file store
+            if (_schemaVerified)
+                return true;
+            if (_sqlProbeFailed)
+                return false;
+
+            try
+            {
+                EnsureSchemaCreated();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _sqlProbeFailed = true;
+                _lastSqlError = ex.Message;
+                return false;
+            }
+        }
+
+        public static void ResetSqlProbe()
+        {
+            lock (SchemaLock)
+            {
+                _schemaVerified = false;
+                _sqlProbeFailed = false;
+                _lastSqlError = string.Empty;
             }
         }
 
@@ -40,11 +95,14 @@ namespace OtpSmsModule.Data
                     return;
 
                 var builder = new SqlConnectionStringBuilder(ConnectionString);
+                if (builder.ConnectTimeout > 5 || builder.ConnectTimeout <= 0)
+                    builder.ConnectTimeout = 5;
+
                 string targetDb = builder.InitialCatalog;
 
                 if (!string.IsNullOrWhiteSpace(targetDb) && Regex.IsMatch(targetDb, @"^[A-Za-z0-9_]+$"))
                 {
-                    var masterBuilder = new SqlConnectionStringBuilder(ConnectionString)
+                    var masterBuilder = new SqlConnectionStringBuilder(builder.ConnectionString)
                     {
                         InitialCatalog = "master"
                     };
@@ -65,7 +123,7 @@ END";
                     }
                 }
 
-                using (var dbConn = new SqlConnection(ConnectionString))
+                using (var dbConn = new SqlConnection(builder.ConnectionString))
                 {
                     dbConn.Open();
                     string createTablesSql = @"
@@ -111,6 +169,8 @@ END";
                 }
 
                 _schemaVerified = true;
+                _sqlProbeFailed = false;
+                _lastSqlError = string.Empty;
             }
         }
     }

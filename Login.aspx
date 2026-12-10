@@ -4,8 +4,19 @@
 
 <asp:Content ID="MainC" ContentPlaceHolderID="MainContent" runat="server">
     <div class="auth-card">
-        <h1 class="card-title">Welcome Back</h1>
-        <p class="card-subtitle">Login using your verified mobile number and password.</p>
+        <div class="card-header">
+            <div class="card-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                    <polyline points="10 17 15 12 10 7"></polyline>
+                    <line x1="15" y1="12" x2="3" y2="12"></line>
+                </svg>
+            </div>
+            <div>
+                <h1 class="card-title">Welcome Back</h1>
+                <p class="card-subtitle">Sign in using your verified mobile number and password.</p>
+            </div>
+        </div>
 
         <asp:Panel ID="pnlAlert" runat="server" Visible="false" CssClass="alert">
             <asp:Label ID="lblAlert" runat="server" />
@@ -25,13 +36,16 @@
 
             <div class="form-group">
                 <label class="form-label" for="<%= txtPassword.ClientID %>">Password</label>
-                <asp:TextBox ID="txtPassword" runat="server" CssClass="form-control" TextMode="Password"
-                    MaxLength="100" placeholder="Enter your password" />
+                <div class="input-with-toggle">
+                    <asp:TextBox ID="txtPassword" runat="server" CssClass="form-control" TextMode="Password"
+                        MaxLength="100" placeholder="Enter your password" />
+                    <button type="button" class="toggle-eye-btn" data-toggle-password="<%= txtPassword.ClientID %>">Show</button>
+                </div>
                 <asp:RequiredFieldValidator ID="rfvPassword" runat="server" ControlToValidate="txtPassword"
                     ValidationGroup="LoginGroup" ErrorMessage="Password is required." CssClass="val-error" Display="Dynamic" />
             </div>
 
-            <asp:Button ID="btnLogin" runat="server" Text="Login" CssClass="btn btn-primary"
+            <asp:Button ID="btnLogin" runat="server" Text="Sign In" CssClass="btn btn-primary"
                 ValidationGroup="LoginGroup" OnClick="btnLogin_Click" />
         </asp:Panel>
 

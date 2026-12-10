@@ -4,16 +4,29 @@
 <head runat="server">
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server" /> - SMS OTP Auth</title>
+    <title><asp:ContentPlaceHolder ID="TitleContent" runat="server" /> - PulseAuth SMS OTP</title>
     <link rel="stylesheet" href="Content/site.css" />
 </head>
 <body>
     <form id="form1" runat="server">
         <header class="topbar">
             <div class="topbar-inner">
-                <a class="brand" href="Default.aspx">SMS OTP Auth</a>
+                <a class="brand" href="Default.aspx">
+                    <span class="brand-icon" aria-hidden="true">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                            <path d="m9 12 2 2 4-4"></path>
+                        </svg>
+                    </span>
+                    <span>PulseAuth OTP</span>
+                </a>
                 <nav class="nav-links">
-                    <span class="mode-badge">Mode: <asp:Literal ID="litSmsMode" runat="server" /></span>
+                    <span class="status-pills">
+                        <span id="badgeSmsMode" runat="server" class="mode-badge">
+                            <span class="dot"></span>
+                            <asp:Literal ID="litSmsMode" runat="server" />
+                        </span>
+                    </span>
                     <a href="Default.aspx">Home</a>
                     <asp:PlaceHolder ID="phGuestLinks" runat="server">
                         <a href="Register.aspx">Register</a>
@@ -24,6 +37,7 @@
                         <a href="Dashboard.aspx">Dashboard</a>
                         <asp:LinkButton ID="lnkLogout" runat="server" OnClick="lnkLogout_Click" CausesValidation="false">Logout</asp:LinkButton>
                     </asp:PlaceHolder>
+                    <a href="SmsSetup.aspx">SMS Setup</a>
                 </nav>
             </div>
         </header>

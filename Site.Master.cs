@@ -7,8 +7,11 @@ public partial class SiteMaster : MasterPage
 {
     protected void Page_Load(object sender, EventArgs e)
     {
-        string mode = ConfigurationManager.AppSettings["SmsMode"] ?? "Simulator";
-        litSmsMode.Text = Server.HtmlEncode(mode);
+        string mode = (ConfigurationManager.AppSettings["SmsMode"] ?? "Simulator").Trim();
+        bool isLive = string.Equals(mode, "Textbee", StringComparison.OrdinalIgnoreCase);
+
+        litSmsMode.Text = Server.HtmlEncode(isLive ? "SMS: Textbee Live" : "SMS: Simulator");
+        badgeSmsMode.Attributes["class"] = isLive ? "mode-badge live" : "mode-badge";
 
         bool isAuthenticated = Context.User != null && Context.User.Identity != null && Context.User.Identity.IsAuthenticated;
         phGuestLinks.Visible = !isAuthenticated;
